@@ -9,6 +9,8 @@ if (whatsappRoot) {
                 adviser: null,
                 signingOut: false,
                 conversations: [],
+                customers: [],
+                connectedNumbers: [],
                 selected: null,
                 messages: [],
                 draft: '',
@@ -16,6 +18,14 @@ if (whatsappRoot) {
                 busy: false,
                 error: '',
                 notice: '',
+                startCustomerId: '',
+                startNumberId: '',
+                startConsentConfirmed: false,
+                startConsentSource: 'web_form',
+                templateConsentConfirmed: false,
+                templateConsentSource: 'web_form',
+                starting: false,
+                sendingTemplate: false,
                 poller: null,
             };
         },
@@ -25,9 +35,16 @@ if (whatsappRoot) {
                     .map((part) => part[0].toUpperCase()).join('');
             },
             canReply() {
-                return !!this.selected?.assigned_adviser_id
+                return !this.selected?.is_demo
+                    && !!this.selected?.assigned_adviser_id
                     && this.selected.assigned_adviser_id === this.adviser?.id
                     && Date.now() - Date.parse(this.selected.last_inbound_at) < 24 * 60 * 60 * 1000;
+            },
+            canSendTemplate() {
+                return !!this.selected
+                    && !this.selected.is_demo
+                    && this.selected.assigned_adviser_id === this.adviser?.id
+                    && !this.canReply;
             },
         },
         async mounted() {
@@ -43,7 +60,7 @@ if (whatsappRoot) {
                 return;
             }
 
-            await this.loadConversations();
+            await Promise.all([this.loadConversations(), this.loadTemplateOptions()]);
             this.poller = window.setInterval(async () => {
                 if (document.hidden || this.busy) return;
                 await this.loadConversations();
@@ -54,6 +71,19 @@ if (whatsappRoot) {
             window.clearInterval(this.poller);
         },
         methods: {
+            async loadTemplateOptions() {
+                try {
+                    const [customers, numbers] = await Promise.all([
+                        this.request('/api/customers'),
+                        this.request('/api/whatsapp/numbers'),
+                    ]);
+                    this.customers = customers.data || [];
+                    this.connectedNumbers = (numbers.connected || []).filter((number) => !number.is_demo);
+                    if (this.connectedNumbers.length === 1) this.startNumberId = this.connectedNumbers[0].phone_number_id;
+                } catch (error) {
+                    this.error = error.message;
+                }
+            },
             token() {
                 return localStorage.getItem('adviser_token') ?? sessionStorage.getItem('adviser_token');
             },
@@ -97,7 +127,56 @@ if (whatsappRoot) {
                 this.selected = conversation;
                 this.messages = [];
                 this.notice = '';
+                this.templateConsentConfirmed = false;
                 await this.loadMessages(conversation.id);
+            },
+            async startWithTemplate() {
+                if (!this.startCustomerId || !this.startNumberId || !this.startConsentConfirmed || this.starting) return;
+                this.starting = true;
+                this.error = '';
+                this.notice = '';
+                try {
+                    const payload = await this.request('/api/whatsapp/conversations/template', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            customer_id: this.startCustomerId,
+                            phone_number_id: this.startNumberId,
+                            consent_confirmed: true,
+                            consent_source: this.startConsentSource,
+                        }),
+                    });
+                    this.startConsentConfirmed = false;
+                    await this.loadConversations();
+                    const conversation = this.conversations.find((item) => item.id === payload.conversation_id);
+                    if (conversation) await this.selectConversation(conversation);
+                    this.notice = 'Plantilla aceptada por 360dialog. Podrás enviar texto libre cuando el cliente responda.';
+                } catch (error) {
+                    this.error = error.message;
+                } finally {
+                    this.starting = false;
+                }
+            },
+            async sendTemplate() {
+                if (!this.canSendTemplate || !this.templateConsentConfirmed || this.sendingTemplate) return;
+                this.sendingTemplate = true;
+                this.error = '';
+                this.notice = '';
+                try {
+                    await this.request(`/api/whatsapp/conversations/${this.selected.id}/template`, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            consent_confirmed: true,
+                            consent_source: this.templateConsentSource,
+                        }),
+                    });
+                    this.templateConsentConfirmed = false;
+                    await this.loadMessages(this.selected.id);
+                    this.notice = 'Plantilla aceptada por 360dialog. Podrás enviar texto libre cuando el cliente responda.';
+                } catch (error) {
+                    this.error = error.message;
+                } finally {
+                    this.sendingTemplate = false;
+                }
             },
             async loadMessages(id) {
                 try {
@@ -133,7 +212,7 @@ if (whatsappRoot) {
             },
             statusLabel(message) {
                 if (message.direction === 'incoming') return 'Recibido';
-                return ({ submitting: 'Enviando', accepted: 'Aceptado', sent: 'Enviado', delivered: 'Entregado', read: 'Leído', failed: 'Falló', unknown: 'Sin confirmar' })[message.status] || message.status;
+                return ({ submitting: 'Enviando', accepted: 'Aceptado', sent: 'Enviado', delivered: 'Entregado', read: 'Leído', failed: 'Falló', unknown: 'Sin confirmar', simulated: 'Simulado' })[message.status] || message.status;
             },
             async signOut() {
                 this.signingOut = true;

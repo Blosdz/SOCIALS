@@ -71,6 +71,8 @@ return [
         'display_phone' => env('WHATSAPP_DISPLAY_PHONE'),
         'phone_number_ids' => env('WHATSAPP_PHONE_NUMBER_IDS', ''),
         'api_url' => env('WHATSAPP_360DIALOG_API_URL', 'https://waba-sandbox.360dialog.io/v1'),
+        'template_name' => env('WHATSAPP_360DIALOG_TEMPLATE_NAME'),
+        'template_language' => env('WHATSAPP_360DIALOG_TEMPLATE_LANGUAGE'),
     ],
 
 ];

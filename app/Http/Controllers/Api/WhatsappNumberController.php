@@ -35,6 +35,17 @@ class WhatsappNumberController extends Controller
             }
         }
 
+        if (app()->environment('local', 'testing')) {
+            WhatsappNumber::where('adviser_id', $adviserId)->where('is_demo', true)->get()
+                ->each(function (WhatsappNumber $number) use (&$connected): void {
+                    $connected[] = [
+                        'phone_number_id' => $number->phone_number_id,
+                        'display_phone' => $number->display_phone,
+                        'is_demo' => true,
+                    ];
+                });
+        }
+
         return response()->json([
             'connected' => $connected,
             'available' => $available,
@@ -83,6 +94,10 @@ class WhatsappNumberController extends Controller
     public function destroy(Request $request, string $phoneNumberId): JsonResponse
     {
         $adviserId = $request->attributes->get('adviser')->id;
+
+        if (WhatsappNumber::whereKey($phoneNumberId)->where('is_demo', true)->exists()) {
+            return response()->json(['message' => 'El número simulado se administra con el seeder de la demo.'], 422);
+        }
 
         DB::transaction(function () use ($phoneNumberId, $adviserId): void {
             $number = WhatsappNumber::query()->lockForUpdate()->findOrFail($phoneNumberId);

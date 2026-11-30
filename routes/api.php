@@ -29,8 +29,10 @@ Route::middleware(AuthenticateAdviser::class)->group(function () {
     Route::post('/whatsapp/numbers', [WhatsappNumberController::class, 'store']);
     Route::delete('/whatsapp/numbers/{phoneNumberId}', [WhatsappNumberController::class, 'destroy']);
     Route::get('/whatsapp/conversations', [WhatsappConversationController::class, 'index']);
+    Route::post('/whatsapp/conversations/template', [WhatsappConversationController::class, 'startWithTemplate']);
     Route::get('/whatsapp/conversations/{conversation}', [WhatsappConversationController::class, 'show']);
     Route::post('/whatsapp/conversations/{conversation}/messages', [WhatsappConversationController::class, 'send']);
+    Route::post('/whatsapp/conversations/{conversation}/template', [WhatsappConversationController::class, 'sendTemplate']);
     Route::get('/customers', [CustomerController::class, 'index']);
     Route::post('/customers', [CustomerController::class, 'store']);
     Route::get('/marketing-contents', [MarketingContentController::class, 'index']);

@@ -80,8 +80,8 @@
             <div v-if="waConnected.length" class="mt-5 space-y-2">
                 <h3 class="text-xs font-semibold text-[#e2e4e9]">Tus números</h3>
                 <div v-for="number in waConnected" :key="number.phone_number_id" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#25272e] bg-[#101114] px-3 py-3">
-                    <span class="text-xs text-[#c3c6d0]">@{{ number.display_phone || number.phone_number_id }}</span>
-                    <button @click="disconnectWhatsappNumber(number.phone_number_id)" :disabled="waBusy" class="rounded-lg border border-[#353741] px-3 py-2 text-xs text-[#c3c6d0] hover:border-red-900 hover:text-red-300 disabled:opacity-50" type="button">Desconectar</button>
+                    <span class="text-xs text-[#c3c6d0]">@{{ number.display_phone || number.phone_number_id }} <span v-if="number.is_demo" class="ml-2 text-amber-300">Demo</span></span>
+                    <button v-if="!number.is_demo" @click="disconnectWhatsappNumber(number.phone_number_id)" :disabled="waBusy" class="rounded-lg border border-[#353741] px-3 py-2 text-xs text-[#c3c6d0] hover:border-red-900 hover:text-red-300 disabled:opacity-50" type="button">Desconectar</button>
                 </div>
                 <a href="{{ route('whatsapp', [], false) }}" class="inline-block text-xs font-medium text-[#f58220] hover:underline">Abrir bandeja de WhatsApp</a>
             </div>

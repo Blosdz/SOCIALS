@@ -121,7 +121,12 @@ class WhatsappWebhookController extends Controller
         $newStatus = (string) ($status['status'] ?? '');
 
         if ($newStatus === 'failed' || (($rank[$newStatus] ?? -1) > ($rank[$message->status] ?? -1))) {
-            $message->update(['status' => $newStatus]);
+            $attributes = ['status' => $newStatus];
+            if ($newStatus === 'failed') {
+                $attributes['error_code'] = substr((string) ($status['errors'][0]['code'] ?? ''), 0, 100) ?: null;
+                $attributes['error_details'] = (string) ($status['errors'][0]['title'] ?? $status['errors'][0]['message'] ?? '');
+            }
+            $message->update($attributes);
         }
     }
 }

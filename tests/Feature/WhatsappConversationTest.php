@@ -15,34 +15,28 @@ class WhatsappConversationTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_webhook_verification_and_signature_are_required(): void
+    public function test_webhook_requires_configured_token(): void
     {
-        config()->set('services.whatsapp.verify_token', 'verify-test');
-        config()->set('services.whatsapp.app_secret', 'secret-test');
-
-        $this->get('/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=123')
-            ->assertForbidden();
-
-        $this->get('/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=verify-test&hub.challenge=123')
-            ->assertOk()->assertSeeText('123');
+        config()->set('services.whatsapp.webhook_token', 'verify-test');
+        config()->set('services.whatsapp.phone_number_ids', 'business-123');
 
         $this->postJson('/api/webhooks/whatsapp', ['object' => 'whatsapp_business_account'])
             ->assertForbidden();
 
-        $payload = '{"object":"whatsapp_business_account","entry":[]}';
-        $this->call('POST', '/api/webhooks/whatsapp', [], [], [], [
-            'CONTENT_TYPE' => 'application/json',
-            'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $payload, 'secret-test'),
-        ], $payload)->assertOk();
+        $this->postJson('/api/webhooks/whatsapp?token=verify-test', [
+            'object' => 'whatsapp_business_account',
+            'entry' => [],
+        ])->assertOk();
     }
 
     public function test_incoming_message_is_visible_only_to_the_adviser_who_connects_its_number(): void
     {
-        config()->set('services.whatsapp.app_secret', 'secret-test');
-        config()->set('services.whatsapp.access_token', 'access-test');
-        config()->set('services.whatsapp.verify_token', 'verify-test');
+        config()->set('services.whatsapp.webhook_token', 'verify-test');
+        config()->set('services.whatsapp.api_key', 'sandbox-test-key');
+        config()->set('services.whatsapp.api_url', 'https://waba-sandbox.360dialog.io/v1');
+        config()->set('services.whatsapp.recipient', '51912345678');
+        config()->set('services.whatsapp.recipient_type', 'phone');
         config()->set('services.whatsapp.phone_number_ids', 'business-123');
-        config()->set('services.whatsapp.api_version', 'v27.0');
 
         $adviser = $this->createAdviser('ana@example.test', 'ana-token');
         $this->createAdviser('luis@example.test', 'luis-token');
@@ -76,7 +70,7 @@ class WhatsappConversationTest extends TestCase
 
         Http::preventStrayRequests();
         Http::fake([
-            'https://graph.facebook.com/v27.0/business-123/messages' => Http::response([
+            'https://waba-sandbox.360dialog.io/v1/messages' => Http::response([
                 'messages' => [['id' => 'wamid.outgoing']],
             ], 200),
         ]);
@@ -155,9 +149,8 @@ class WhatsappConversationTest extends TestCase
             ]],
         ], JSON_THROW_ON_ERROR);
 
-        return $this->call('POST', '/api/webhooks/whatsapp', [], [], [], [
+        return $this->call('POST', '/api/webhooks/whatsapp?token=verify-test', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
-            'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $payload, 'secret-test'),
         ], $payload);
     }
 }
